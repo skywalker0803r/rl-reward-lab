@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL Reward Lab</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.1/echarts.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/vs/loader.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --border: #2a2f3a;
+    --text: #e6e8ec; --muted: #8b93a3; --accent: #5b9dff; --ok: #3fb950; --warn: #d29922; --err: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 14px; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px;
+           border-bottom: 1px solid var(--border); background: var(--panel); }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .3px; }
+  header .spacer { flex: 1; }
+  header .queue { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(480px, 1.1fr) minmax(420px, 1fr);
+         gap: 14px; padding: 14px; height: calc(100vh - 53px); }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  select, input { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+                  border-radius: 6px; padding: 6px 8px; font-size: 14px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+           border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { color: var(--err); }
+  button:disabled { opacity: .5; cursor: default; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .desc { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 8px 0 0; }
+  #editor { flex: 1; min-height: 260px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .editor-card { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  td code { color: #9cdcfe; white-space: nowrap; cursor: pointer; }
+  .msg { padding: 8px 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; }
+  .msg.err { background: #f8514922; color: #ffa198; }
+  .msg.warn { background: #d2992222; color: #e3b341; }
+  .msg.ok { background: #3fb95022; color: #7ee787; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button.active { border-color: var(--accent); color: var(--accent); }
+  .list { overflow: auto; flex: 1; min-height: 120px; }
+  .run { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; align-items: center;
+         padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .run:hover { background: var(--panel2); }
+  .run.sel { border-color: var(--accent); background: var(--panel2); }
+  .run .id { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .badge { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--panel2);
+           border: 1px solid var(--border); white-space: nowrap; }
+  .b-queued { color: var(--muted); } .b-running, .b-cancel_requested { color: var(--accent); }
+  .b-succeeded { color: var(--ok); } .b-failed { color: var(--err); } .b-cancelled { color: var(--muted); }
+  .progress { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); transition: width .5s; }
+  #chart { height: 260px; }
+  video { width: 100%; border-radius: 8px; background: #000; max-height: 300px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+  .stat .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 11.5px; color: var(--muted); }
+  pre.log { background: #0b0d10; padding: 10px; border-radius: 8px; font-size: 12px; max-height: 240px;
+            overflow: auto; white-space: pre-wrap; }
+  .detail { overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  .lb td { padding: 7px 6px; } .lb .rank { color: var(--muted); width: 30px; }
+  .stars { color: var(--warn); letter-spacing: 1px; }
+  .parent { background: #5b9dff1a; border: 1px dashed var(--accent); border-radius: 6px; padding: 6px 10px;
+            font-size: 13px; display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏁 RL Reward Lab</h1>
+  <span class="muted small">只要設計獎勵函數，其他交給平台</span>
+  <span class="spacer"></span>
+  <span class="queue" id="queue"></span>
+  <label class="row small muted">暱稱 <input id="user" placeholder="你的名字" maxlength="24" style="width:130px"></label>
+</header>
+
+<main>
+  <!-- ======================= 左：設定與編輯器 ======================= -->
+  <section class="col">
+    <div class="card">
+      <div class="row">
+        <label class="f">環境 <select id="env"></select></label>
+        <label class="f">演算法 <select id="algo"></select></label>
+        <label class="f">訓練步數 <input id="steps" type="number" step="1000" style="width:130px"></label>
+        <span class="spacer" style="flex:1"></span>
+        <span id="envmeta" class="small muted"></span>
+      </div>
+      <p class="desc" id="envdesc"></p>
+      <p class="desc" id="algodesc"></p>
+    </div>
+
+    <div class="card editor-card">
+      <div id="parentbox"></div>
+      <div id="editor"></div>
+      <div class="row">
+        <button class="primary" id="submit">🚀 開始訓練</button>
+        <button id="reset">重設為範例</button>
+        <input id="note" placeholder="備註（例如：加大速度獎勵）" style="flex:1; min-width:140px" maxlength="200">
+      </div>
+      <div id="submitmsg"></div>
+      <details open>
+        <summary>params 可用欄位（點欄位名稱可插入編輯器）</summary>
+        <div class="small muted" id="actiondesc" style="margin:6px 0"></div>
+        <table id="paramtable"></table>
+      </details>
+    </div>
+  </section>
+
+  <!-- ======================= 右：訓練列表與詳情 ======================= -->
+  <section class="col">
+    <div class="card" style="display:flex; flex-direction:column; gap:10px; max-height:42%;">
+      <div class="row">
+        <div class="tabs">
+          <button data-tab="mine" class="active">我的訓練</button>
+          <button data-tab="all">全部</button>
+          <button data-tab="lb">🏆 排行榜</button>
+        </div>
+        <span class="spacer" style="flex:1"></span>
+        <label class="row small muted"><input type="checkbox" id="thisenv" checked> 只看目前環境</label>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="card detail" id="detail" style="flex:1">
+      <div class="muted">選擇一次訓練來查看詳細資訊</div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============================================================ state
+const S = {
+  catalog: null, env: null, algo: null, tab: "mine", selected: null,
+  metricsOffset: 0, metricsRows: [], parent: null, editor: null, chart: null,
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = (x, d = 1) => (x === null || x === undefined) ? "—" : Number(x).toFixed(d);
+const STATUS = { queued: "排隊中", running: "訓練中", cancel_requested: "取消中",
+                 succeeded: "完成", failed: "失敗", cancelled: "已取消" };
+const PHASE = { validating: "驗證獎勵函數", training: "訓練中", evaluating: "評估中", done: "完成", failed: "失敗" };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { const j = await r.json(); msg = j.detail || msg; } catch {}
+    throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+  }
+  const ct = r.headers.get("content-type") || "";
+  return ct.includes("json") ? r.json() : r.text();
+}
+
+function store(k, v) { try { localStorage.setItem("rlab." + k, v); } catch {} }
+function load(k) { try { return localStorage.getItem("rlab." + k); } catch { return null; } }
+const draftKey = () => `draft.${S.env.id}`;
+
+// ============================================================ editor
+function initEditor() {
+  return new Promise((resolve) => {
+    require.config({ paths: { vs: "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/vs" } });
+    require(["vs/editor/editor.main"], () => {
+      S.editor = monaco.editor.create($("editor"), {
+        language: "python", theme: "vs-dark", fontSize: 14, minimap: { enabled: false },
+        automaticLayout: true, scrollBeyondLastLine: false, tabSize: 4,
+      });
+      S.editor.onDidChangeModelContent(() => { if (S.env) store(draftKey(), S.editor.getValue()); });
+      // params["..."] 欄位自動完成
+      monaco.languages.registerCompletionItemProvider("python", {
+        triggerCharacters: ['"', "'"],
+        provideCompletionItems(model, pos) {
+          const line = model.getLineContent(pos.lineNumber).slice(0, pos.column - 1);
+          if (!/\[\s*["'][\w]*$/.test(line) || !S.env) return { suggestions: [] };
+          const word = model.getWordUntilPosition(pos);
+          const range = { startLineNumber: pos.lineNumber, endLineNumber: pos.lineNumber,
+                          startColumn: word.startColumn, endColumn: word.endColumn };
+          return { suggestions: S.env.params.map(p => ({
+            label: p.name, kind: monaco.languages.CompletionItemKind.Field,
+            insertText: p.name, documentation: p.desc, detail: p.desc, range })) };
+        },
+      });
+      resolve();
+    });
+  });
+}
+
+function insertParam(name) {
+  const ed = S.editor, sel = ed.getSelection();
+  ed.executeEdits("param", [{ range: sel, text: `params["${name}"]` }]);
+  ed.focus();
+}
+
+// ============================================================ env / algo UI
+function renderEnvSelect() {
+  $("env").innerHTML = S.catalog.envs.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join("");
+  const saved = load("env");
+  $("env").value = S.catalog.envs.some(e => e.id === saved) ? saved : S.catalog.envs[0].id;
+  selectEnv($("env").value, true);
+}
+
+function selectEnv(id, keepCode = false) {
+  S.env = S.catalog.envs.find(e => e.id === id);
+  store("env", id);
+  $("envdesc").textContent = S.env.description + "　" + S.env.score_desc;
+  $("envmeta").innerHTML = `難度 <span class="stars">${"★".repeat(S.env.difficulty)}${"☆".repeat(5 - S.env.difficulty)}</span>`
+    + (S.env.device === "cuda" ? "　🎮 GPU" : "　🖥️ CPU");
+  $("algo").innerHTML = S.env.algos.map(a => `<option value="${a.id}">${a.id}</option>`).join("");
+  selectAlgo(S.env.algos[0].id);
+  $("actiondesc").textContent = "動作：" + S.env.action_desc;
+  $("paramtable").innerHTML = S.env.params.map(p =>
+    `<tr><td><code data-p="${p.name}">${p.name}</code></td><td>${esc(p.desc)}${p.common ? ' <span class="muted">（共用）</span>' : ""}</td></tr>`).join("");
+  $("paramtable").querySelectorAll("code").forEach(c => c.onclick = () => insertParam(c.dataset.p));
+  if (S.editor) S.editor.setValue(load(draftKey()) || S.env.default_reward);
+  if (!keepCode) setParent(null);
+  refreshList();
+}
+
+function selectAlgo(id) {
+  S.algo = S.env.algos.find(a => a.id === id);
+  $("algo").value = id;
+  $("steps").value = S.algo.default_timesteps;
+  $("steps").max = S.algo.max_timesteps;
+  $("algodesc").textContent = `${S.algo.id}：${S.algo.desc}。預設 ${S.algo.default_timesteps.toLocaleString()} 步，上限 ${S.algo.max_timesteps.toLocaleString()} 步。`;
+}
+
+function setParent(run) {
+  S.parent = run;
+  $("parentbox").innerHTML = run
+    ? `<div class="parent">🔁 接續訓練 #${run.id}（${run.algo}，分數 ${fmt(run.score)}）：模型會從上次的權重繼續學，用新的獎勵函數。
+         <span style="flex:1"></span><button id="clearparent">取消接續</button></div>` : "";
+  if (run) $("clearparent").onclick = () => setParent(null);
+}
+
+// ============================================================ submit
+async function submit() {
+  const user = $("user").value.trim();
+  const box = $("submitmsg");
+  if (!user) { box.innerHTML = `<div class="msg err">請先在右上角輸入暱稱</div>`; $("user").focus(); return; }
+  $("submit").disabled = true;
+  try {
+    const body = {
+      user, env_id: S.env.id, algo: $("algo").value, code: S.editor.getValue(),
+      timesteps: Number($("steps").value) || null, note: $("note").value,
+      parent_id: S.parent ? S.parent.id : null,
+    };
+    const r = await api("/api/runs", { method: "POST", body: JSON.stringify(body) });
+    box.innerHTML = `<div class="msg ok">已送出訓練 #${r.id}，排隊中…</div>`;
+    $("note").value = "";
+    setParent(null);
+    setTab("mine");
+    await refreshList();
+    selectRun(r.id);
+  } catch (e) {
+    box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+  } finally {
+    $("submit").disabled = false;
+  }
+}
+
+// ============================================================ list
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+  refreshList();
+}
+
+async function refreshList() {
+  if (!S.env) return;
+  const envq = $("thisenv").checked ? `env_id=${S.env.id}` : "";
+  try {
+    if (S.tab === "lb") {
+      const rows = await api(`/api/leaderboard/${S.env.id}`);
+      $("list").innerHTML = rows.length ? `<table class="lb">${rows.map((r, i) => `
+        <tr class="run-row" data-id="${r.id}" style="cursor:pointer">
+          <td class="rank">${["🥇","🥈","🥉"][i] || i + 1}</td><td>${esc(r.user)}</td><td class="muted">${r.algo}</td>
+          <td style="text-align:right"><b>${fmt(r.score)}</b> ${r.solved ? "✅" : ""}</td>
+          <td class="muted small">#${r.id}</td></tr>`).join("")}</table>`
+        : `<div class="muted">${esc(S.env.title)} 還沒有完成的訓練</div>`;
+      $("list").querySelectorAll(".run-row").forEach(el => el.onclick = () => selectRun(Number(el.dataset.id)));
+      return;
+    }
+    const user = $("user").value.trim();
+    if (S.tab === "mine" && !user) { $("list").innerHTML = `<div class="muted">輸入暱稱後即可看到自己的訓練</div>`; return; }
+    const q = [envq, S.tab === "mine" ? `user=${encodeURIComponent(user)}` : ""].filter(Boolean).join("&");
+    const rows = await api(`/api/runs?${q}`);
+    $("list").innerHTML = rows.map(r => {
+      const envTitle = S.catalog.envs.find(e => e.id === r.env_id)?.title || r.env_id;
+      const live = r.live && r.status === "running" ? ` · ${PHASE[r.live.phase] || r.live.phase} ${r.live.progress != null ? Math.round(r.live.progress * 100) + "%" : ""}` : "";
+      return `<div class="run ${S.selected === r.id ? "sel" : ""}" data-id="${r.id}">
+        <span class="id">#${r.id}</span>
+        <div><div>${esc(envTitle)} · ${r.algo}${S.tab === "all" ? ` · <span class="muted">${esc(r.user)}</span>` : ""}</div>
+             <div class="small muted">${new Date(r.created_at * 1000).toLocaleString()}${r.note ? " · " + esc(r.note) : ""}${live}</div></div>
+        <div style="text-align:right"><span class="badge b-${r.status}">${STATUS[r.status]}</span>
+             ${r.score != null ? `<div><b>${fmt(r.score)}</b>${r.solved ? " ✅" : ""}</div>` : ""}</div>
+      </div>`;
+    }).join("") || `<div class="muted">還沒有訓練紀錄</div>`;
+    $("list").querySelectorAll(".run").forEach(el => el.onclick = () => selectRun(Number(el.dataset.id)));
+  } catch (e) { $("list").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+// ============================================================ detail
+async function selectRun(id) {
+  if (S.selected !== id) {
+    S.selected = id; S.metricsOffset = 0; S.metricsRows = []; S.done = false;
+    if (S.chart) { S.chart.dispose(); S.chart = null; }
+    $("detail").innerHTML = `<div class="muted">載入中…</div>`;
+  }
+  document.querySelectorAll(".run").forEach(el => el.classList.toggle("sel", Number(el.dataset.id) === id));
+  await refreshDetail(true);
+}
+
+async function refreshDetail(full = false) {
+  const id = S.selected;
+  if (!id) return;
+  let r;
+  try { r = await api(`/api/runs/${id}`); } catch (e) { $("detail").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+  if (id !== S.selected) return;
+  const m = await api(`/api/runs/${id}/metrics?offset=${S.metricsOffset}`);
+  S.metricsRows.push(...m.rows); S.metricsOffset = m.offset;
+
+  const env = S.catalog.envs.find(e => e.id === r.env_id);
+  const active = ["queued", "running", "cancel_requested"].includes(r.status);
+  S.done = !active;
+  const mine = r.user === $("user").value.trim();
+  const live = r.live || {};
+  const res = r.result;
+
+  // 結構只在第一次或狀態改變時重建，避免影片 / 圖表一直重載
+  const key = `${id}:${r.status}:${!!res}:${r.has_video}`;
+  if (full || $("detail").dataset.key !== key) {
+    $("detail").dataset.key = key;
+    if (S.chart) { S.chart.dispose(); S.chart = null; }
+    $("detail").innerHTML = `
+      <div class="row">
+        <h3 style="margin:0">#${r.id} ${esc(env?.title || r.env_id)} · ${r.algo}</h3>
+        <span class="badge b-${r.status}">${STATUS[r.status]}</span>
+        <span class="spacer" style="flex:1"></span>
+        ${active && mine && r.status !== "cancel_requested" ? `<button class="danger" id="cancel">取消</button>` : ""}
+        <button id="loadcode">載入程式碼</button>
+        ${r.status === "succeeded" ? `<button id="clone">🔁 接續訓練</button>` : ""}
+      </div>
+      <div class="small muted">${esc(r.user)} · ${r.timesteps.toLocaleString()} 步 · seed ${r.seed}
+        ${r.device ? " · " + r.device : ""}${r.parent_id ? ` · 接續自 #${r.parent_id}` : ""}${r.note ? " · " + esc(r.note) : ""}</div>
+      <div id="livebox"></div>
+      ${(r.validation?.warnings || []).map(w => `<div class="msg warn">⚠️ ${esc(w)}</div>`).join("")}
+      ${r.status === "failed" ? `<div class="msg err">${esc(r.error_detail || r.error || "訓練失敗")}</div>` : ""}
+      ${res ? `<div class="stats">
+          <div class="stat"><div class="v">${fmt(res.score)}${res.solved ? " ✅" : ""}</div><div class="k">評估分數（目標 ${res.solved_score}）</div></div>
+          <div class="stat"><div class="v">±${fmt(res.score_std)}</div><div class="k">標準差（${res.episodes} 回合）</div></div>
+          <div class="stat"><div class="v">${fmt(res.shaped_return)}</div><div class="k">你的獎勵總和</div></div>
+          <div class="stat"><div class="v">${fmt(res.ep_len, 0)}</div><div class="k">平均回合步數</div></div></div>` : ""}
+      <div id="chart"></div>
+      ${r.has_video ? `<video src="/api/runs/${id}/video?t=${r.finished_at || ""}" controls loop autoplay muted playsinline></video>` : ""}
+      <details><summary>訓練紀錄</summary><pre class="log" id="log"></pre></details>
+      <details><summary>這次使用的獎勵函數</summary><pre class="log">${esc(r.code)}</pre></details>`;
+    if ($("cancel")) $("cancel").onclick = async () => {
+      await api(`/api/runs/${id}/cancel?user=${encodeURIComponent($("user").value.trim())}`, { method: "POST" });
+      refreshDetail(true); refreshList();
+    };
+    $("loadcode").onclick = () => loadRunIntoEditor(r, false);
+    if ($("clone")) $("clone").onclick = () => loadRunIntoEditor(r, true);
+    $("detail").querySelector("details").ontoggle = (e) => { if (e.target.open) refreshLog(); };
+  }
+
+  // 進度
+  if (active) {
+    const pct = live.progress != null ? Math.round(live.progress * 100) : 0;
+    $("livebox").innerHTML = r.status === "queued"
+      ? `<div class="msg">⏳ 排隊中，等待空出的運算資源…</div>`
+      : `<div class="small">${esc(PHASE[live.phase] || live.phase || "啟動中")} ${esc(live.message || "")}</div>
+         <div class="progress"><div style="width:${pct}%"></div></div>`;
+  } else if ($("livebox")) { $("livebox").innerHTML = ""; }
+
+  renderChart();
+  if ($("log") && $("log").closest("details").open) refreshLog();
+}
+
+async function refreshLog() {
+  if (!S.selected || !$("log")) return;
+  $("log").textContent = await api(`/api/runs/${S.selected}/log`);
+}
+
+function loadRunIntoEditor(r, asParent) {
+  if (r.env_id !== S.env.id) { $("env").value = r.env_id; selectEnv(r.env_id, true); }
+  selectAlgo(r.algo);
+  S.editor.setValue(r.code);
+  setParent(asParent ? r : null);
+  $("submitmsg").innerHTML = `<div class="msg ok">已載入 #${r.id} 的獎勵函數${asParent ? "，修改後送出就會從這次的模型接續訓練" : ""}</div>`;
+}
+
+function renderChart() {
+  const el = $("chart");
+  if (!el) return;
+  const rows = S.metricsRows;
+  if (!rows.length) { el.style.height = "0px"; return; }
+  el.style.height = "260px";
+  if (!S.chart) S.chart = echarts.init(el, "dark", { renderer: "canvas" });
+  const comps = [...new Set(rows.flatMap(r => Object.keys(r.components || {})))];
+  const series = [
+    { name: "你的獎勵（訓練用）", data: rows.map(r => [r.t, r.shaped_return]), lineStyle: { width: 2.5 } },
+    { name: "原始回報（評分用）", data: rows.map(r => [r.t, r.env_return]), lineStyle: { width: 2.5 } },
+    ...comps.map(c => ({ name: "· " + c, data: rows.map(r => [r.t, r.components?.[c] ?? 0]),
+                         lineStyle: { width: 1.2, type: "dashed" } })),
+  ].map(s => ({ ...s, type: "line", showSymbol: false, smooth: 0.3 }));
+  const selected = Object.fromEntries(comps.map(c => ["· " + c, false]));
+  S.chart.setOption({
+    backgroundColor: "transparent",
+    animation: false,
+    tooltip: { trigger: "axis", valueFormatter: v => Number(v).toFixed(2) },
+    legend: { top: 0, textStyle: { fontSize: 11 }, type: "scroll", selected: S.chart._sel || selected },
+    grid: { left: 50, right: 16, top: 34, bottom: 28 },
+    xAxis: { type: "value", name: "steps", axisLabel: { formatter: v => v >= 1000 ? (v / 1000) + "k" : v } },
+    yAxis: { type: "value", scale: true },
+    series,
+  }, { replaceMerge: ["series"] });
+  if (!S.chart._bound) {
+    S.chart.on("legendselectchanged", (e) => { S.chart._sel = e.selected; });
+    S.chart._bound = true;
+  }
+}
+
+// ============================================================ boot
+async function boot() {
+  $("user").value = load("user") || "";
+  $("user").onchange = () => { store("user", $("user").value.trim()); refreshList(); };
+  S.catalog = await api("/api/catalog");
+  await initEditor();
+  renderEnvSelect();
+  $("env").onchange = () => selectEnv($("env").value);
+  $("algo").onchange = () => { selectAlgo($("algo").value); if (S.parent && S.parent.algo !== $("algo").value) setParent(null); };
+  $("submit").onclick = submit;
+  $("reset").onclick = () => { if (confirm("確定要把編輯器重設為範例獎勵函數？")) S.editor.setValue(S.env.default_reward); };
+  $("thisenv").onchange = refreshList;
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  window.addEventListener("resize", () => S.chart && S.chart.resize());
+
+  setInterval(refreshList, 3000);
+  setInterval(() => { if (!S.done) refreshDetail(false); }, 2000);
+  setInterval(async () => {
+    try { const q = await api("/api/queue"); $("queue").textContent = `🖥️ 訓練中 ${q.running} · 排隊 ${q.queued}`; } catch {}
+  }, 3000);
+}
+boot();
+</script>
+</body>
+</html>

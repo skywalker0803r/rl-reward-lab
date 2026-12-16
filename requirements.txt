@@ -1,0 +1,7 @@
+# 先依照 README 安裝對應你 GPU 的 PyTorch，再安裝這些
+gymnasium[box2d,classic-control]>=1.1,<2
+stable-baselines3>=2.4,<3
+imageio[ffmpeg]>=2.34
+numpy
+fastapi>=0.110
+uvicorn[standard]>=0.29
