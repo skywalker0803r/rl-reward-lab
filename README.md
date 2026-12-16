@@ -11,37 +11,59 @@
 
 ## 安裝
 
-需要 Python 3.10–3.12。
-
-```bash
-# 1. 建立虛擬環境
-python -m venv .venv
-# Windows:      .venv\Scripts\activate
-# Linux / macOS: source .venv/bin/activate
-
-# 2. 安裝 PyTorch（要用 GPU 的話，請到 https://pytorch.org 選擇對應你 CUDA 版本的指令）
-#    例：CUDA 12.4
-pip install torch --index-url https://download.pytorch.org/whl/cu124
-
-# 3. 安裝其他套件
-pip install -r requirements.txt
+```bat
+git clone https://github.com/skywalker0803r/rl-reward-lab.git
+cd rl-reward-lab
 ```
 
-> Windows 若 `box2d` 安裝失敗：先 `pip install swig`，再重新執行步驟 3；
-> 仍失敗的話，需要安裝「Visual Studio Build Tools」（勾選 C++ 建置工具）。
+**Windows：直接雙擊 `setup.bat`**（會自動安裝 Python 3.12、建立 `.venv`、安裝 GPU 版 PyTorch 與所有套件），
+之後雙擊 `start.bat` 啟動。以下是手動安裝方式。
 
-確認 GPU 可用（可選）：
-```bash
-python -c "import torch; print(torch.cuda.is_available())"
+需要 **Python 3.10–3.12**（3.13 以上很多套件還沒有 Windows 預編譯版本）。先用 `python --version` 確認。
+
+```bat
+:: 1. 建立虛擬環境（Windows）
+python -m venv .venv
+.venv\Scripts\activate
+:: Linux / macOS：source .venv/bin/activate
+
+:: 2. 安裝其他套件
+pip install -r requirements.txt
+
+:: 3. 換成 GPU 版 PyTorch（stable-baselines3 需要 torch 2.8 以上，cu128 來源有提供）
+pip install --upgrade --force-reinstall torch --index-url https://download.pytorch.org/whl/cu128
+```
+
+到這裡就可以啟動並玩 **CartPole** 了。
+
+### 4. 安裝 Box2D（LunarLander、CarRacing 需要，可之後再裝）
+
+先試預編譯版：
+```bat
+pip install box2d
+```
+如果失敗（需要自己編譯），改用：
+```bat
+pip install swig setuptools wheel
+pip install box2d-py --no-build-isolation
+```
+仍然失敗的話，需要先安裝「[Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)」
+（勾選「使用 C++ 的桌面開發」），再重新執行上面兩行。
+
+確認：
+```bat
+python -c "import Box2D; print('Box2D OK')"
+python -c "import torch; print('CUDA:', torch.cuda.is_available())"
 ```
 
 ## 啟動
 
-```bash
-cp settings.example.env settings.env   # Windows: copy settings.example.env settings.env
-# 依你的電腦修改 settings.env（CPU 核心數、GPU 編號等）
+```bat
+copy settings.example.env settings.env
+:: 依你的電腦修改 settings.env（CPU 核心數、GPU 編號等）
 python run.py
 ```
+Linux / macOS 用 `cp` 取代 `copy`。`settings.env` 已列在 `.gitignore`，不會被提交；要分享設定請改 `settings.example.env`。啟動時如果缺少套件，`run.py` 會列出要安裝什麼。
 
 打開 <http://localhost:8000>，右上角輸入暱稱就可以開始。按 `Ctrl+C` 結束（會一併停止進行中的訓練）。
 
@@ -110,7 +132,10 @@ CarRacing 需要數小時。
 
 ```
 run.py                  一鍵啟動（API + 排程器）
-settings.example.env    設定範本
+setup.bat               Windows 一鍵安裝（Python 3.12、.venv、GPU 版 PyTorch、Box2D）
+start.bat               Windows 一鍵啟動
+settings.example.env    設定範本（複製成 settings.env 使用）
+.gitignore              排除 .venv、data/、settings.env、__pycache__
 common/
   catalog.py            環境、演算法、超參數、params 說明、範例獎勵（純資料）
   db.py                 SQLite
@@ -123,7 +148,7 @@ trainer/rlab/
   adapters.py           把 observation 轉成有名字的 params
   reward.py             載入使用者獎勵函數、RewardWrapper
   train.py              驗證 → 訓練 → 存檔 → 評估 → 錄影
-data/                   執行後產生
+data/                   執行後產生（不會提交到 git）
   rlab.db
   runs/<id>/            reward.py、config.json、metrics.jsonl、train.log、
                         model.zip、policy.pt、eval.mp4、result.json …

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 虛擬環境
+.venv/
+venv/
+env/
+
+# 本機設定（可能含私人資訊），範本 settings.example.env 仍要提交
+*.env
+!settings.example.env
+
+# 執行後產生的資料：SQLite、模型、影片、曲線
+data/
+*.db
+*.db-journal
+
+# 編輯器 / 作業系統
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
